@@ -68,8 +68,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: open-policy-agent/conftest-action@v1
-        with:
-          files: k8s/
-          policy: policies/kubernetes/
+      - name: Install conftest
+        run: |
+          wget -q https://github.com/open-policy-agent/conftest/releases/download/v0.50.0/conftest_0.50.0_Linux_x86_64.tar.gz
+          tar xzf conftest_0.50.0_Linux_x86_64.tar.gz
+          sudo mv conftest /usr/local/bin/
+      - name: Run conftest
+        run: conftest test k8s/**/*.yaml --policy policies/kubernetes/ --output json
 ```
