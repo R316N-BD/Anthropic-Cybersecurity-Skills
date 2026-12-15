@@ -76,7 +76,7 @@ high/critical static finding, failing test, leaked key, or low coverage = **FAIL
 
 - **Foundry** installed (`forge`, `cast`, `anvil`): `curl -L https://foundry.paradigm.xyz | bash && foundryup`
 - **Slither** + solc: `pip install slither-analyzer` and `solc-select install <ver> && solc-select use <ver>`
-- **Aderyn** (recommended): `cargo install aderyn` (or `npm i -g @cyfrin/aderyn`)
+- **Aderyn** (recommended): `cargo install aderyn` (Rust; no npm package)
 - **Mythril** (optional, slow symbolic exec): `pip install mythril`
 - **gitleaks** (key-leak scan): see the companion `implementing-secret-scanning-with-gitleaks` skill
 - A Foundry project that **compiles** (`forge build` succeeds) — analyzers need build artifacts.

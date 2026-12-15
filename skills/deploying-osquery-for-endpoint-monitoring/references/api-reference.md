@@ -4,7 +4,7 @@
 
 | Platform | Command |
 |----------|---------|
-| macOS | `brew install osquery` |
+| macOS | `brew install --cask osquery` |
 | Ubuntu | `apt install osquery` |
 | Windows | MSI installer from osquery.io |
 
