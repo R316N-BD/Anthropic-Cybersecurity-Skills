@@ -66,7 +66,7 @@ apt-get update && apt-get install osquery -y
 msiexec /i osquery-5.12.1.msi /quiet
 
 # macOS
-brew install osquery
+brew install --cask osquery
 ```
 
 ### Step 2: Configure Osquery
