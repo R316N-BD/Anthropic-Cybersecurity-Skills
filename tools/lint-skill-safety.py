@@ -25,6 +25,8 @@ Usage
     python tools/lint-skill-safety.py skills/<slug>
     python tools/lint-skill-safety.py --all --json > safety-report.json
     python tools/lint-skill-safety.py --all --fail-on curl-pipe-shell
+    python tools/lint-skill-safety.py --all --gate               # CI: fail on NEW hits only
+    python tools/lint-skill-safety.py --all --update-baseline    # after reviewing hits
 
 Read-only: scans skill directories, installs nothing, runs nothing.
 """
@@ -110,6 +112,35 @@ def collect(skills_dir: str) -> dict[str, dict[str, list[str]]]:
     return report
 
 
+# Reviewed hits live here as {rule: {skill: count}}. CI runs --gate: a skill/rule
+# count ABOVE its baseline (or absent from it) is a new hit and fails the build.
+BASELINE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "safety-baseline.json")
+
+
+def load_baseline(path: str) -> dict[str, dict[str, int]]:
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    return {rule: per for rule, per in data.items()
+            if not rule.startswith("_") and isinstance(per, dict)}
+
+
+def write_baseline(counts: dict[str, dict[str, int]], path: str) -> None:
+    payload = {
+        "_comment": (
+            "Reviewed skill-safety lint hits, grandfathered so CI gates only NEW ones. "
+            "Counts are per skill per rule; --gate fails when a count exceeds its baseline "
+            "or a skill/rule is missing. Regenerate after review with: "
+            "python tools/lint-skill-safety.py --all --update-baseline"
+        ),
+        **counts,
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", nargs="?", help="a single skills/<slug> directory")
@@ -119,6 +150,10 @@ def main() -> int:
     parser.add_argument("--rule", help="only report this rule id")
     parser.add_argument("--limit", type=int, default=3, help="max example lines per skill/rule")
     parser.add_argument("--fail-on", default="", help="comma-separated rule ids that make the exit non-zero")
+    parser.add_argument("--baseline", default=BASELINE_PATH, help="reviewed-hits baseline JSON")
+    parser.add_argument("--update-baseline", action="store_true", help="write current counts to the baseline")
+    parser.add_argument("--gate", action="store_true",
+                        help="exit 1 when a skill/rule count is new or exceeds its baseline")
     parser.add_argument("--skills-dir", default="skills")
     args = parser.parse_args()
 
@@ -142,6 +177,16 @@ def main() -> int:
         for rule, hits in rules.items():
             totals[rule] += len(hits)
 
+    counts = {rule: {slug: len(rules[rule]) for slug, rules in report.items() if rule in rules}
+              for rule in RULES}
+    counts = {rule: per for rule, per in counts.items() if per}
+
+    if args.update_baseline:
+        write_baseline(counts, args.baseline)
+        print(f"Baseline written: {sum(len(v) for v in counts.values())} skill/rule entries "
+              f"across {len(counts)} rules -> {args.baseline}")
+        return 0
+
     if args.json:
         print(json.dumps({"skills_with_hits": len(report), "totals": dict(totals), "report": report}, indent=2))
     else:
@@ -160,6 +205,21 @@ def main() -> int:
                     print(f"    {line}")
         print(f"\n{len(report)} skills with hits; "
               f"{sum(totals.values())} hits across {len(totals)} rules")
+
+    if args.gate:
+        out = sys.stderr if args.json else sys.stdout
+        baseline = load_baseline(args.baseline)
+        new = []
+        for rule, per in counts.items():
+            for slug, n in sorted(per.items()):
+                allowed = baseline.get(rule, {}).get(slug, 0)
+                if n > allowed:
+                    new.append(f"{slug} {rule}: {n} hits (baseline {allowed})")
+        print(f"\nnew skill-safety hits: {len(new)}", file=out)
+        for line in new:
+            print(f"  NEW {line}", file=out)
+        if new:
+            return 1
 
     fail_on = [r.strip() for r in args.fail_on.split(",") if r.strip()]
     unknown = [r for r in fail_on if r not in RULES]
