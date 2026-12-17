@@ -97,10 +97,11 @@ jobs:
       - name: Check package references (issue #188 regression)
         run: python3 tools/test_issue_188_dependencies.py
 
-      # Advisory: flags risky instruction patterns in skill text (curl|bash,
-      # rm -rf, credential reads, prompt-injection phrasing) for human review.
-      - name: Skill safety lint (advisory)
-        run: python3 tools/lint-skill-safety.py --all --stats
+      # Safety lint against the reviewed baseline: NEW risky instruction patterns
+      # (curl|bash, rm -rf, credential reads, prompt-injection phrasing) fail the
+      # PR; existing hits are grandfathered in tools/safety-baseline.json.
+      - name: Skill safety lint (new hits gate)
+        run: python3 tools/lint-skill-safety.py --all --gate --stats
 
       - name: Report skill counts
         if: always()

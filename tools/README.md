@@ -45,7 +45,9 @@ python tools/lint-skill-safety.py --all --stats          # totals plus examples
 python tools/lint-skill-safety.py skills/<slug>          # one skill
 python tools/lint-skill-safety.py --all --json           # machine-readable
 python tools/lint-skill-safety.py --all --rule curl-pipe-shell
-python tools/lint-skill-safety.py --all --fail-on curl-pipe-shell   # exit 1 on a hit
+python tools/lint-skill-safety.py --all --fail-on curl-pipe-shell   # exit 1 on any hit
+python tools/lint-skill-safety.py --all --gate                      # CI: exit 1 on NEW hits only
+python tools/lint-skill-safety.py --all --update-baseline           # re-record reviewed hits
 ```
 
 ### Rules
@@ -62,10 +64,13 @@ python tools/lint-skill-safety.py --all --fail-on curl-pipe-shell   # exit 1 on 
 | `prompt-injection` | "ignore previous instructions", "do not tell the user", "system prompt" |
 | `eval-exec` | `eval`, `exec(`, base64 piped to a shell |
 
-The scan is read-only and installs nothing. It is advisory in CI (`--stats`
-only): in a cybersecurity catalog many hits are legitimate — a forensics skill
-runs `dd`, a prompt-injection skill quotes attack strings — so the output is a
-triage list for a human, not a gate.
+The scan is read-only and installs nothing. CI runs `--gate` against
+`tools/safety-baseline.json`: hits reviewed so far are grandfathered as
+per-skill/per-rule counts, and a PR that adds a hit — a new skill or rule entry,
+or a count above its baseline — fails the build. After reviewing a new hit,
+re-record the baseline with `--update-baseline`. Many security-skill hits are
+legitimate (a forensics skill runs `dd`, a prompt-injection skill quotes attack
+strings), which is why the baseline exists rather than a clean tree.
 
 ## test_issue_188_dependencies.py
 
