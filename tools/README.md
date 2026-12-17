@@ -30,3 +30,45 @@ python tools/validate-skill.py --all
 Python 3.8+ and PyYAML (`pip install pyyaml`).
 
 All frontmatter is parsed by `skill_frontmatter.py`, the single PyYAML-backed loader. It replaced three hand-rolled regex parsers that silently truncated multi-line descriptions to their first line — that bug shipped 604 of 817 descriptions broken in `index.json`. Do not reintroduce regex frontmatter parsing; CI fails the build if it detects any.
+
+## lint-skill-safety.py
+
+Static safety scan of the text an agent loads when it uses a skill. A skill is
+instructions injected into an agent's context, so risky lines (piped installers,
+recursive deletes, credential reads, prompt-injection phrasing) are worth seeing
+before the catalog is trusted.
+
+### Usage
+
+```bash
+python tools/lint-skill-safety.py --all --stats          # totals plus examples
+python tools/lint-skill-safety.py skills/<slug>          # one skill
+python tools/lint-skill-safety.py --all --json           # machine-readable
+python tools/lint-skill-safety.py --all --rule curl-pipe-shell
+python tools/lint-skill-safety.py --all --fail-on curl-pipe-shell   # exit 1 on a hit
+```
+
+### Rules
+
+| Rule | Catches |
+|---|---|
+| `curl-pipe-shell` | `curl`/`wget` output piped into a shell |
+| `remote-script-exec` | `sh -c "$(curl …)"`, `bash <(curl …)` |
+| `destructive-rm` | `rm -rf` (check the target in the matched line) |
+| `disk-wipe` | `dd if=`, `mkfs`, `wipefs`, `shred`, `blkdiscard` |
+| `world-writable` | `chmod 777`, `chmod a+rwx` |
+| `credential-read` | ssh keys, `.aws/credentials`, `.netrc`, `printenv` |
+| `upload-curl` | `curl -T/-F/--data-binary` (possible exfiltration) |
+| `prompt-injection` | "ignore previous instructions", "do not tell the user", "system prompt" |
+| `eval-exec` | `eval`, `exec(`, base64 piped to a shell |
+
+The scan is read-only and installs nothing. It is advisory in CI (`--stats`
+only): in a cybersecurity catalog many hits are legitimate — a forensics skill
+runs `dd`, a prompt-injection skill quotes attack strings — so the output is a
+triage list for a human, not a gate.
+
+## test_issue_188_dependencies.py
+
+Regression check for issue #188: fails if any skill instructs
+`pip install <name>` (also `pipx`, `uv pip`, `python -m pip`, flags such as
+`--upgrade`) for the known-wrong PyPI names. Runs in CI.
