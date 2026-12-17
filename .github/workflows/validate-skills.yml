@@ -92,6 +92,16 @@ jobs:
           print(f"✅ No duplicate names in {len(names)} skills")
           EOF
 
+      # Issue #188 regression: no literal `pip install` of the reported wrong
+      # package names, in any pip/pipx/uv/python -m pip form.
+      - name: Check package references (issue #188 regression)
+        run: python3 tools/test_issue_188_dependencies.py
+
+      # Advisory: flags risky instruction patterns in skill text (curl|bash,
+      # rm -rf, credential reads, prompt-injection phrasing) for human review.
+      - name: Skill safety lint (advisory)
+        run: python3 tools/lint-skill-safety.py --all --stats
+
       - name: Report skill counts
         if: always()
         run: |
